@@ -1,5 +1,5 @@
 #![allow(dead_code)]
-use std::{env, fmt::Display, path::Path, path::PathBuf, process::Command};
+use std::{env, fmt::Display, fs, path::Path, path::PathBuf, process::Command};
 
 use serde::Deserialize;
 
@@ -326,16 +326,39 @@ impl SwiftLinker {
                 panic!("Failed to compile swift package {}", package.name);
             }
 
-            let search_path = out_path
-                // swift build uses this output folder no matter what is the target
-                .join(format!("{}-apple-macosx", arch))
-                .join(configuration);
+            let lib_name = format!("lib{}.a", package.name);
+            let search_path = find_library_parent_dir(&out_path, &lib_name).unwrap_or_else(|| {
+                out_path
+                    // Older SwiftPM builds used this output folder no matter what is the target.
+                    .join(format!("{}-apple-macosx", arch))
+                    .join(configuration)
+            });
 
             println!("cargo:rerun-if-changed={}", package_path.display());
             println!("cargo:rustc-link-search=native={}", search_path.display());
             println!("cargo:rustc-link-lib=static={}", package.name);
         }
     }
+}
+
+fn find_library_parent_dir(root: &Path, lib_name: &str) -> Option<PathBuf> {
+    let mut stack = vec![root.to_path_buf()];
+
+    while let Some(dir) = stack.pop() {
+        let entries = fs::read_dir(&dir).ok()?;
+
+        for entry in entries.flatten() {
+            let path = entry.path();
+
+            if path.is_dir() {
+                stack.push(path);
+            } else if path.file_name().and_then(|name| name.to_str()) == Some(lib_name) {
+                return path.parent().map(Path::to_path_buf);
+            }
+        }
+    }
+
+    None
 }
 
 fn link_clang_rt(rust_target: &RustTarget) {
