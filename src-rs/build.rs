@@ -305,8 +305,15 @@ impl SwiftLinker {
                 // SDK path for regular compilation (idk)
                 .args(["--sdk", sdk_path.trim()])
                 // Release/Debug configuration
-                .args(["-c", configuration])
-                .args(["--arch", arch])
+                .args(["-c", configuration]);
+
+            if matches!(rust_target.os, RustTargetOS::IOS | RustTargetOS::VisionOS) {
+                command.args(["--triple", &swift_target_triple]);
+            } else {
+                command.args(["--arch", arch]);
+            }
+
+            command
                 // Where the artifacts will be generated to
                 .args(["--build-path", &out_path.display().to_string()])
                 // Override SDK path for each swiftc instance.
