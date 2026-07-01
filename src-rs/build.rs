@@ -308,7 +308,9 @@ impl SwiftLinker {
                 .args(["-c", configuration]);
 
             if matches!(rust_target.os, RustTargetOS::IOS | RustTargetOS::VisionOS) {
-                command.args(["--triple", &swift_target_triple]);
+                command
+                    .args(["--build-system", "native"])
+                    .args(["--triple", &swift_target_triple]);
             } else {
                 command.args(["--arch", arch]);
             }
